@@ -42,6 +42,7 @@ public sealed class DeviceSettings : Observable
     private LdacQuality _quality = LdacQuality.SQ;
     private bool _adaptive = true;
     private int _holdSeconds = 3;
+    private bool _suspendOnSilence;
 
     public DriverChoice Driver { get => _driver; set => Set(ref _driver, value); }
 
@@ -83,6 +84,8 @@ public sealed class DeviceSettings : Observable
     public string ChannelMode { get => _channelMode; set => Set(ref _channelMode, value); }
     public LdacQuality Quality { get => _quality; set => Set(ref _quality, value); }
     public bool Adaptive { get => _adaptive; set => Set(ref _adaptive, value); }
+    // JSON-only opt-in; preserve it when the UI saves other settings.
+    public bool SuspendOnSilence { get => _suspendOnSilence; set => Set(ref _suspendOnSilence, value); }
 
     /// <summary>Seconds the stream stays started after the last sound (3 = as Windows; more keeps
     /// a series of short sounds from losing their start to the link setup).</summary>
@@ -114,6 +117,7 @@ public sealed class DeviceSettings : Observable
         _quality = LdacQuality.SQ;
         _adaptive = true;
         _holdSeconds = 3;
+        _suspendOnSilence = false;
         Raise(string.Empty); // refresh all bindings
     }
 }

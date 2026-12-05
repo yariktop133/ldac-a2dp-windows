@@ -212,6 +212,7 @@ bool ParseSettings(std::string text, const std::string &address, DeviceSettings 
     std::string q = Text(*dev, "quality", "SQ");
     out.eqmid = q == "HQ" ? 0 : q == "MQ" ? 2 : 1;
     out.adaptive = Flag(*dev, "adaptive", true);
+    out.suspendOnSilence = Flag(*dev, "suspendOnSilence", false);
     if (const Json *h = dev->Get("holdSeconds"); h && h->type == Json::Number && h->n >= 1 && h->n <= 600)
         out.holdSeconds = (int)h->n;
     if (!out.freqMask || !out.cmMask) {

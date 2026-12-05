@@ -29,6 +29,7 @@ struct DeviceSettings {
     int eqmid = 1;             // LDACBT_EQMID_SQ
     bool adaptive = true;
     int holdSeconds = 3;       // keep the stream started this long after the last sound
+    bool suspendOnSilence = false; // opt-in: suspend even while the endpoint stays open
 };
 
 std::string DataRoot();  // %ProgramData%\LdacA2dp
@@ -91,6 +92,7 @@ public:
     // then any data counts as sound, however quiet. Otherwise (loopback, files)
     // the stream starts on a signal above the silence threshold.
     virtual bool DataMeansSound() const { return false; }
+    virtual float ActivityThreshold() const { return 1e-4f; }
     // Whether the producer keeps its stream open (the endpoint: an application
     // has it open, even paused). Polled on every pass, keep it cheap.
     virtual bool StreamOpen() { return false; }

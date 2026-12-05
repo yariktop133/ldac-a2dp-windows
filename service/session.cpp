@@ -2,6 +2,7 @@
 // then the capture/encode/send loop until the source ends, the caller stops it,
 // the link goes away or the settings need a new stream configuration.
 #include "svc.h"
+#include "activity.h"
 
 #include <windows.h>
 #include <avrt.h>
@@ -148,6 +149,7 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
     // filled with silence, as an idle link stalls for ~0.5 s on the next sound.
     auto lastFeed = start;
     bool wasHeld = false;
+    StreamActivity activity;
 
     while (!stop) {
         in.clear();
@@ -162,6 +164,8 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
                     in.size() / 2, streaming ? 1 : 0, warming ? 1 : 0, src->Rate());
         }
         bool real = !in.empty();
+        if (settings.suspendOnSilence)
+            activity.Observe(in.data(), in.size(), src->ActivityThreshold(), now);
         if (real) {
             if (streaming)
                 maxGapMs = std::max(maxGapMs, std::chrono::duration<double, std::milli>(now - lastData).count());
@@ -193,7 +197,9 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
             peak = std::max(peak, std::fabs(v));
         if (peak > 1e-4f || (src->DataMeansSound() && real) || held)
             lastSound = now;
-        bool silent = now - lastSound > std::chrono::seconds(settings.holdSeconds);
+        bool silent = settings.suspendOnSilence
+                    ? !activity.Active(now, settings.holdSeconds)
+                    : now - lastSound > std::chrono::seconds(settings.holdSeconds);
 
         // START only while there is audio, SUSPEND after 3 s of silence (as the reference does).
         if (!streaming && !silent && !in.empty()) {
@@ -315,8 +321,10 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
                     break;
                 }
                 // Same stream, new encoder parameters (quality, ABR, bit depth).
+                bool encoderChanged = fresh.eqmid != settings.eqmid || fresh.adaptive != settings.adaptive ||
+                                      fresh.bits24 != settings.bits24;
                 settings = fresh;
-                if (!makeEncoder(enc)) {
+                if (encoderChanged && !makeEncoder(enc)) {
                     end = SessionEnd::Error;
                     break;
                 }

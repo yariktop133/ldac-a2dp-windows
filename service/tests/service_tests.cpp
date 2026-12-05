@@ -1,5 +1,6 @@
 // Unit tests for the encoder service building blocks (no audio devices, no driver).
 #include "../svc.h"
+#include "../activity.h"
 
 #include <cmath>
 #include <cstdio>
@@ -261,8 +262,70 @@ static void TestSbc()
     CHECK(enc2->Quality() == "bp53");
 }
 
+static void TestStreamActivity()
+{
+    using namespace std::chrono;
+    const auto t = StreamActivity::Clock::time_point{};
+    const float zero[] = { 0.0f, -0.0f };
+    const float quiet[] = { 0.0f, -1e-10f };
+    const float sound[] = { 0.1f, -0.1f };
+    StreamActivity activity;
+    // An endpoint feeding zeros must not start a Bluetooth media stream.
+    activity.Observe(zero, 2, 0.0f, t);
+    CHECK(!activity.Active(t, 3));
+    // Preserve audio far below the previous loopback threshold.
+    activity.Observe(quiet, 2, 0.0f, t);
+    CHECK(activity.Active(t, 3));
+    CHECK(activity.Active(t + seconds(3), 3));
+    // Repeated zero buffers and missing PCM must not extend the hold period.
+    for (int ms = 20; ms <= 4000; ms += 20) {
+        activity.Observe(zero, 2, 0.0f, t + milliseconds(ms));
+        activity.Observe(nullptr, 0, 0.0f, t + milliseconds(ms));
+        CHECK(activity.Active(t + milliseconds(ms), 3) == (ms <= 3000));
+    }
+    activity.Observe(quiet, 2, 0.0f, t + seconds(5));
+    CHECK(activity.Active(t + seconds(5), 3));
+    // A new hold setting applies without manufacturing a fresh sound event.
+    CHECK(!activity.Active(t + seconds(7), 1));
+    CHECK(activity.Active(t + seconds(7), 3));
+    StreamActivity loopback;
+    loopback.Observe(quiet, 2, 1e-4f, t);
+    CHECK(!loopback.Active(t, 3));
+    loopback.Observe(sound, 2, 1e-4f, t);
+    CHECK(loopback.Active(t, 3));
+    CHECK(!loopback.Active(t + seconds(4), 3));
+    // One integer quantization step of mixer dither must not wake the radio;
+    // two steps count as sound at either advertised integer precision.
+    for (int bits : {16, 24}) {
+        StreamActivity integer;
+        float lsb = std::ldexp(1.0f, 1 - bits);
+        const float dither[] = {lsb, -lsb};
+        const float signal[] = {2 * lsb, -2 * lsb};
+        integer.Observe(dither, 2, lsb, t);
+        CHECK(!integer.Active(t, 3));
+        CHECK(integer.TakePeak() == lsb);
+        integer.Observe(signal, 2, lsb, t);
+        CHECK(integer.Active(t, 3));
+        CHECK(integer.TakePeak() == 2 * lsb);
+        CHECK(integer.TakePeak() == 0);
+    }
+}
+
 int main()
 {
+    {
+        DeviceSettings defaults, enabled;
+        std::string note;
+        CHECK(!defaults.suspendOnSilence);
+        CHECK(ParseSettings("{\"devices\":{\"00:11:22:33:44:55\":{\"suspendOnSilence\":true}}}",
+                            "00:11:22:33:44:55", enabled, note));
+        CHECK(enabled.suspendOnSilence);
+        CHECK(SameLinkPrefs(defaults, enabled));
+        CHECK(ParseSettings("{\"devices\":{\"00:11:22:33:44:55\":{}}}",
+                            "00:11:22:33:44:55", enabled, note));
+        CHECK(!enabled.suspendOnSilence);
+    }
+    TestStreamActivity();
     TestResampler();
     TestSettings();
     TestLdac();
