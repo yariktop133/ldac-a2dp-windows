@@ -36,9 +36,8 @@ foreach ($block in ($list -split "(\r?\n){2,}")) {
 pnputil /scan-devices | Out-Null
 
 Step 'Removing the test certificate'
-foreach ($store in 'Root', 'TrustedPublisher') {
-    Get-ChildItem "Cert:\LocalMachine\$store" | Where-Object { $_.Subject -eq 'CN=LdacA2dp Test' } | Remove-Item -ErrorAction SilentlyContinue
-}
+. (Join-Path $PSScriptRoot 'certificate.ps1')
+Remove-LdacPackageCertificate (Join-Path $dst 'driver\LdacA2dpTest.cer')
 
 Step 'Removing files, shortcut and the Installed apps entry'
 Remove-Item (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\LDAC A2DP.lnk') -ErrorAction SilentlyContinue
