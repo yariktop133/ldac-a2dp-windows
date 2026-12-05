@@ -316,9 +316,15 @@ SessionEnd RunSession(const SessionOptions &o, const std::atomic<bool> &stop, st
                 }
                 // Same stream, new encoder parameters (quality, ABR, bit depth).
                 settings = fresh;
-                if (!makeEncoder(enc)) {
+                err.clear();
+                bool updated = enc->UpdateSettings(settings, err);
+                if ((!updated && !err.empty()) || (!updated && !makeEncoder(enc))) {
                     end = SessionEnd::Error;
                     break;
+                }
+                if (updated) {
+                    printf("encoder settings updated in place: %s\n", enc->Describe().c_str());
+                    fflush(stdout);
                 }
             }
         }
