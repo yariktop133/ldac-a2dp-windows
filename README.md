@@ -16,6 +16,9 @@ An open-source replacement for the Windows Bluetooth audio source (`BthA2dp`) th
 
 ## Status
 
+WH-1000XM5 hardware IDs are also included; see the limited
+[Sony validation note](docs/sony-wh1000xm5.md). This is separate from the JBL tests below.
+
 Working and in daily use with **JBL Live 780NC** on Windows 11. Tested on a VirtualBox test stand and on a laptop with an Intel adapter:
 - an hour of stress under Driver Verifier;
 - sleep (Modern Standby) and headphones switched off mid-stream;
