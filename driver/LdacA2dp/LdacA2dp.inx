@@ -37,6 +37,11 @@ LdacA2dp.sys = 1,,
 %LdacA2dp.AvrcpDesc% = LdacA2dp_Avrcp, BTHENUM\{0000110e-0000-1000-8000-00805f9b34fb}_VID&000102b0_PID&0000
 %LdacA2dp.IdleDesc%  = LdacA2dp_Idle,  BTHENUM\{0000110c-0000-1000-8000-00805f9b34fb}_VID&000102b0_PID&0000
 
+; Sony WH-1000XM5: USB-IF VID 0x054C, PID 0x0DF0 (observed hardware IDs).
+%LdacA2dp.SonyDesc% = LdacA2dp_Device, BTHENUM\{0000110b-0000-1000-8000-00805f9b34fb}_VID&0002054c_PID&0df0
+%LdacA2dp.AvrcpDesc% = LdacA2dp_Avrcp, BTHENUM\{0000110e-0000-1000-8000-00805f9b34fb}_VID&0002054c_PID&0df0
+%LdacA2dp.IdleDesc% = LdacA2dp_Idle, BTHENUM\{0000110c-0000-1000-8000-00805f9b34fb}_VID&0002054c_PID&0df0
+
 [LdacA2dp_Device.NT]
 CopyFiles = LdacA2dp_CopyFiles
 
@@ -118,6 +123,7 @@ PKEY_AudioEndpoint_Supports_EventDriven_Mode = "{1DA5D803-D492-4EDD-8C23-E0C0FFE
 PKEY_AudioEndpoint_Default_VolumeInDb        = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},9"
 
 ManufacturerName     = "LDAC A2DP Project"
+LdacA2dp.SonyDesc     = "Sony WH-1000XM5 LDAC A2DP Source"
 DiskName             = "LDAC A2DP Installation Disk"
 LdacA2dp.DeviceDesc  = "LDAC A2DP Source"
 LdacA2dp.SvcDesc     = "LDAC A2DP Source Profile Driver"
