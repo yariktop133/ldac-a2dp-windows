@@ -6,6 +6,7 @@
 #include <cfgmgr32.h>
 
 #include <atomic>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <deque>
@@ -347,6 +348,10 @@ public:
     uint32_t Rate() const override { return rate_; }
     int Channels() const override { return 2; }
     bool DataMeansSound() const override { return true; }
+    float ActivityThreshold() const override
+    {
+        return threshold_ * std::min(gain_, targetGain_);
+    }
 
     bool StreamOpen() override
     {
@@ -433,6 +438,9 @@ private:
         auto *h = reinterpret_cast<const LDACA2DP_PCM_HEADER *>(buffer_.data());
         if (h->Channels != 2)
             return true;  // the INF offers stereo only
+        const unsigned bits = h->ValidBits ? h->ValidBits : h->BitsPerSample;
+        threshold_ = (h->Flags & LDACA2DP_PCM_FLOAT) || bits < 2 || bits > 32
+                   ? 0.0f : std::ldexp(1.0f, 1 - static_cast<int>(bits));
         if (h->SampleRate != rate_) {  // the endpoint stream was opened in another format
             rate_ = h->SampleRate;
             if (h->Bytes)
@@ -486,6 +494,7 @@ private:
     bool open_ = false;
     Clock::time_point nextOpenPoll_{};
     float gain_ = 1.0f, targetGain_ = 1.0f;
+    float threshold_ = 0;
     int absVolume_ = -1;
 };
 

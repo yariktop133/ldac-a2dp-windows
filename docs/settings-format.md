@@ -56,3 +56,7 @@
 | `absoluteVolume`, `volumeDb`, `muted` | громкость конечной точки и кто её применяет: наушники (AVRCP) или служба |
 
 Состояние самой службы (работает, остановлена, не установлена) утилита берёт у диспетчера служб.
+
+## Optional idle suspension
+
+The JSON-only `suspendOnSilence` flag defaults to false. See [behavior, configuration and resume limitations](idle-suspension.md).
