@@ -103,7 +103,7 @@ public:
 
     void Tick(unsigned txQueueDepth) override
     {
-        if (!abr_)
+        if (!adaptive_ || !abr_)
             return;
         ldac_ABR_Proc(ldac_, abr_, txQueueDepth, 1);
         // ABR only lowers the quality the user chose: never climb above it.
@@ -113,10 +113,31 @@ public:
 
     void ResetQuality() override
     {
-        if (!abr_)
+        if (!adaptive_ || !abr_)
             return;
         ldacBT_set_eqmid(ldac_, eqmid_);
         ldac_ABR_Init(abr_, kAbrIntervalMs);  // forget the queue history of the start
+    }
+
+    bool UpdateSettings(const DeviceSettings &settings, std::string &err) override
+    {
+        if ((!settings.bits24) != s16_)
+            return false;  // PCM encoding format requires reinitialization
+        if (settings.eqmid == eqmid_ && settings.adaptive == adaptive_)
+            return true;   // hold-time edits must not reset an adapted quality
+        if (settings.adaptive) {
+            if (!abr_) abr_ = ldac_ABR_get_handle();
+            if (!abr_ || ldac_ABR_Init(abr_, kAbrIntervalMs) != 0)
+                return err = "ldac_ABR_Init failed during settings update", false;
+        }
+        if (ldacBT_set_eqmid(ldac_, settings.eqmid) != 0)
+            return err = "ldacBT_set_eqmid failed during settings update", false;
+        eqmid_ = settings.eqmid;
+        maxKbps_ = EqmidKbps(eqmid_, rate_);
+        adaptive_ = settings.adaptive;
+        // Keep media_, acc_ and the codec history. A new handle resets RTP
+        // sequence/timestamp to zero, which a live receiver can reject as stale.
+        return true;
     }
 
     std::string Describe() const override

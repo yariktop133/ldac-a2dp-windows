@@ -133,6 +133,8 @@ public:
     // Back to the chosen quality with a fresh ABR state, once the start-up
     // stall is over (see the warm-up in session.cpp).
     virtual void ResetQuality() {}
+    // False with an empty error requests replacement (e.g. a PCM-format change).
+    virtual bool UpdateSettings(const DeviceSettings &, std::string &) { return false; }
     virtual std::string Describe() const = 0;  // configuration, for the log
     virtual std::string Quality() const = 0;   // current quality step, for the log
     virtual int NominalKbps() const = 0;

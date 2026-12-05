@@ -261,12 +261,79 @@ static void TestSbc()
     CHECK(enc2->Quality() == "bp53");
 }
 
+static void TestLiveQualityChanges()
+{
+    for (uint32_t rate : {48000u, 96000u}) {
+        LinkInfo link;
+        link.codec = "LDAC"; link.sampleRate = rate; link.mtu = 895;
+        DeviceSettings s;
+        s.adaptive = false;
+        auto encoder = MakeLdacEncoder();
+        std::string err;
+        CHECK(encoder->Init(link, s, err));
+        // Uneven blocks leave PCM pending across updates, exercising continuity
+        // in the actual encoder rather than just testing settings assignment.
+        auto pcm = Sine(440, rate, 499, 2, 0.003);
+        bool first = true;
+        uint16_t sequence = 0;
+        uint32_t timestamp = 0;
+        size_t total = 0;
+        for (int quality : {1, 2, 0, 1, 0, 2, 1}) {
+            s.eqmid = quality;
+            s.adaptive = false;
+            CHECK(encoder->UpdateSettings(s, err));
+            for (int block = 0; block < 40; ++block) {
+                std::vector<std::vector<uint8_t>> packets;
+                encoder->Encode(pcm.data(), pcm.size() / 2, packets);
+                encoder->Tick(0);
+                for (const auto &p : packets) {
+                    CHECK(p.size() > 13 && p.size() <= 895);
+                    uint16_t seq = static_cast<uint16_t>((p[2] << 8) | p[3]);
+                    uint32_t ts = (uint32_t(p[4]) << 24) | (uint32_t(p[5]) << 16) |
+                                  (uint32_t(p[6]) << 8) | p[7];
+                    if (!first) { CHECK(seq == sequence); CHECK(ts == timestamp); }
+                    first = false;
+                    sequence = static_cast<uint16_t>(seq + 1);
+                    timestamp = ts + (p[12] & 15) * 128;
+                    ++total;
+                }
+            }
+            CHECK(encoder->NominalKbps() == EqmidKbps(quality, rate));
+        }
+        CHECK(total > 100);
+        s.adaptive = true;
+        CHECK(encoder->UpdateSettings(s, err));
+        for (int i = 0; i < 100; ++i) {
+            std::vector<std::vector<uint8_t>> packets;
+            encoder->Encode(pcm.data(), pcm.size() / 2, packets);
+            encoder->Tick(30);
+        }
+        int adapted = encoder->NominalKbps();
+        CHECK(adapted < 660);
+        s.holdSeconds = 7;
+        CHECK(encoder->UpdateSettings(s, err));
+        CHECK(encoder->NominalKbps() == adapted);
+        s.adaptive = false;
+        CHECK(encoder->UpdateSettings(s, err));
+        for (int i = 0; i < 30; ++i) {
+            std::vector<std::vector<uint8_t>> packets;
+            encoder->Encode(pcm.data(), pcm.size() / 2, packets);
+            encoder->Tick(30);
+        }
+        CHECK(encoder->NominalKbps() == 660);
+        s.bits24 = false;
+        CHECK(!encoder->UpdateSettings(s, err));
+        CHECK(err.empty());
+    }
+}
+
 int main()
 {
     TestResampler();
     TestSettings();
     TestLdac();
     TestAbrRecovery();
+    TestLiveQualityChanges();
     TestConfigMatches();
     TestSbc();
     printf("%d checks, %d failures\n", g_checks, g_failures);
